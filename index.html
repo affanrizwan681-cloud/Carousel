@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Image Slider</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: #f0f2f5;
+            padding: 20px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 800px;
+        }
+
+        .slider-container {
+            position: relative;
+            overflow: hidden;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+
+        .slider {
+            display: flex;
+            transition: transform 0.5s ease;
+        }
+
+        .slide {
+            min-width: 100%;
+        }
+
+        .slide img {
+            width: 100%;
+            height: 400px;
+            object-fit: cover;
+            display: block;
+        }
+
+        .controls {
+            position: absolute;
+            top: 50%;
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            transform: translateY(-50%);
+            padding: 0 10px;
+        }
+
+        .nav-btn {
+            background: rgba(255,255,255,0.8);
+            border: none;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 18px;
+            color: #333;
+            transition: 0.3s;
+        }
+
+        .nav-btn:hover {
+            background: white;
+            transform: scale(1.1);
+        }
+
+        .indicators {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #ccc;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        .dot.active {
+            background: #4a6ee0;
+            transform: scale(1.2);
+        }
+
+        .auto-controls {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .control-btn {
+            padding: 8px 20px;
+            background: #4a6ee0;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.3s;
+        }
+
+        .control-btn:hover {
+            background: #3a5ed0;
+            transform: translateY(-2px);
+        }
+
+        .control-btn:active {
+            transform: translateY(0);
+        }
+
+        .status {
+            text-align: center;
+            margin-top: 10px;
+            color: #666;
+            min-height: 24px;
+        }
+
+        @media (max-width: 600px) {
+            .slide img {
+                height: 300px;
+            }
+            
+            .nav-btn {
+                width: 35px;
+                height: 35px;
+                font-size: 16px;
+            }
+            
+            .control-btn {
+                padding: 6px 15px;
+                font-size: 14px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="slider-container">
+            <div class="slider" id="slider">
+                <!-- Slides will be added here -->
+            </div>
+            
+            <div class="controls">
+                <button class="nav-btn" id="prevBtn">‹</button>
+                <button class="nav-btn" id="nextBtn">›</button>
+            </div>
+        </div>
+        
+        <div class="indicators" id="indicators">
+            <!-- Dots will be added here -->
+        </div>
+        
+        <div class="auto-controls">
+            <button class="control-btn" id="toggleBtn">
+                <span id="toggleText">Pause</span>
+            </button>
+            <button class="control-btn" id="speedBtn">
+                <span id="speedText">Speed: Normal</span>
+            </button>
+        </div>
+        
+    </div>
+
+    <script>
+        // Image data with working URLs
+        const images = [
+            "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800&fit=crop",
+            "https://images.unsplash.com/photo-1519681393784-d120267933ba?w=800&fit=crop",
+            "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=800&fit=crop",
+            "https://images.unsplash.com/photo-1465146344425-f00d5f5c8f07?w=800&fit=crop",
+            "https://images.unsplash.com/photo-1439066615861-d1af74d74000?w=800&fit=crop"
+        ];
+
+        // DOM elements
+        const slider = document.getElementById('slider');
+        const indicators = document.getElementById('indicators');
+        const prevBtn = document.getElementById('prevBtn');
+        const nextBtn = document.getElementById('nextBtn');
+        const toggleBtn = document.getElementById('toggleBtn');
+        const toggleText = document.getElementById('toggleText');
+        const speedBtn = document.getElementById('speedBtn');
+        const speedText = document.getElementById('speedText');
+        const status = document.getElementById('status');
+
+        // Slider state
+        let currentSlide = 0;
+        let autoPlayInterval = null;
+        let isPlaying = true;
+        const speeds = [3000, 5000, 7000]; // Fast, Normal, Slow
+        const speedNames = ['Fast', 'Normal', 'Slow'];
+        let currentSpeed = 1; // Start with Normal speed
+
+        // Initialize slider
+        function init() {
+            // Create slides
+            images.forEach((img, index) => {
+                const slide = document.createElement('div');
+                slide.className = 'slide';
+                slide.innerHTML = `<img src="${img}" alt="Slide ${index + 1}">`;
+                slider.appendChild(slide);
+                
+                // Create dots
+                const dot = document.createElement('div');
+                dot.className = `dot ${index === 0 ? 'active' : ''}`;
+                dot.addEventListener('click', () => {
+                    goToSlide(index);
+                    // Reset auto-play timer when manually clicking dots
+                    if (isPlaying) {
+                        resetAutoPlay();
+                    }
+                });
+                indicators.appendChild(dot);
+            });
+            
+            // Start auto-play
+            startAutoPlay();
+        }
+
+        // Go to specific slide
+        function goToSlide(index) {
+            currentSlide = index;
+            slider.style.transform = `translateX(-${currentSlide * 100}%)`;
+            
+            // Update dots
+            document.querySelectorAll('.dot').forEach((dot, i) => {
+                dot.classList.toggle('active', i === currentSlide);
+            });
+        }
+
+        // Next slide
+        function nextSlide() {
+            currentSlide = (currentSlide + 1) % images.length;
+            goToSlide(currentSlide);
+        }
+
+        // Previous slide
+        function prevSlide() {
+            currentSlide = (currentSlide - 1 + images.length) % images.length;
+            goToSlide(currentSlide);
+        }
+
+        // Start auto-play
+        function startAutoPlay() {
+            // Clear any existing interval
+            if (autoPlayInterval) {
+                clearInterval(autoPlayInterval);
+            }
+            
+            // Start new interval
+            autoPlayInterval = setInterval(() => {
+                if (isPlaying) {
+                    nextSlide();
+                }
+            }, speeds[currentSpeed]);
+            
+            // Update UI
+            toggleText.textContent = 'Pause';
+            status.textContent = `Auto-play is running (${speedNames[currentSpeed]} speed)`;
+            isPlaying = true;
+        }
+
+        // Stop auto-play
+        function stopAutoPlay() {
+            if (autoPlayInterval) {
+                clearInterval(autoPlayInterval);
+                autoPlayInterval = null;
+            }
+            
+            // Update UI
+            toggleText.textContent = 'Play';
+            status.textContent = 'Auto-play is paused';
+            isPlaying = false;
+        }
+
+        // Toggle auto-play
+        function toggleAutoPlay() {
+            if (isPlaying) {
+                stopAutoPlay();
+            } else {
+                startAutoPlay();
+            }
+        }
+
+        // Reset auto-play timer (used when manually navigating)
+        function resetAutoPlay() {
+            if (isPlaying) {
+                stopAutoPlay();
+                startAutoPlay();
+            }
+        }
+
+        // Change speed
+        function changeSpeed() {
+            currentSpeed = (currentSpeed + 1) % speeds.length;
+            speedText.textContent = `Speed: ${speedNames[currentSpeed]}`;
+            
+            // Restart auto-play with new speed if it's currently playing
+            if (isPlaying) {
+                startAutoPlay();
+            }
+        }
+
+        // Event listeners
+        prevBtn.addEventListener('click', () => {
+            prevSlide();
+            resetAutoPlay();
+        });
+        
+        nextBtn.addEventListener('click', () => {
+            nextSlide();
+            resetAutoPlay();
+        });
+        
+        toggleBtn.addEventListener('click', toggleAutoPlay);
+        speedBtn.addEventListener('click', changeSpeed);
+
+        // Keyboard support
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft') {
+                prevSlide();
+                resetAutoPlay();
+            }
+            if (e.key === 'ArrowRight') {
+                nextSlide();
+                resetAutoPlay();
+            }
+            if (e.key === ' ') {
+                e.preventDefault();
+                toggleAutoPlay();
+            }
+        });
+
+        // Initialize the slider
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
